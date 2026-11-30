@@ -21,15 +21,23 @@ Each modifier is also available with the add-on's prefix, such as `:extra_modifi
 | Guards | Formatters |
 | --- | --- |
 | [`:integer`](#integer) whole numbers | [`:strip_tags`](#strip_tags) |
-| [`:integer_list`](#integer_list) lists of IDs | [`:lowercase`](#lowercase-and-uppercase) |
-| [`:decimal`](#decimal) decimal numbers | [`:uppercase`](#lowercase-and-uppercase) |
-| [`:one_of`](#one_of) a value from a list | [`:ucfirst`](#ucfirst) |
-| [`:one_of_list`](#one_of_list) several values from a list | [`:random`](#random) |
+| [`:integer_list`](#integer_list) lists of IDs | [`:random`](#random) |
+| [`:decimal`](#decimal) decimal numbers | [`:lowercase`](#lowercase-and-uppercase) |
+| [`:one_of`](#one_of) a value from a list | [`:uppercase`](#lowercase-and-uppercase) |
+| [`:one_of_list`](#one_of_list) several values from a list | [`:ucfirst`](#ucfirst) |
 | [`:slug`](#slug) URL slugs | [`:title_case`](#title_case) |
 | [`:date`](#date) real dates | [`:sentence_case`](#sentence_case) |
-| [`:email`](#email) email addresses | |
-| [`:not_empty`](#not_empty) visible content (also `:has_content`) | |
-| [`:fallback`](#fallback) a value for empty values | |
+| [`:email`](#email) email addresses |  |
+| [`:safe_url`](#safe_url) http/https links |  |
+| [`:uuid`](#uuid) UUIDs |  |
+| [`:hex_color`](#hex_color) hex colours |  |
+| [`:ip`](#ip) IP addresses |  |
+| [`:charset`](#charset) allowed characters |  |
+| [`:base64`](#base64) base64 values |  |
+| [`:yes_no`](#yes_no) yes/no words |  |
+| [`:is_true`](#is_true) truthy values (also `:is_false`) |  |
+| [`:not_empty`](#not_empty) visible content (also `:has_content`) |  |
+| [`:fallback`](#fallback) a value for empty values |  |
 
 ## Parameters
 
@@ -239,6 +247,132 @@ Outputs the value only when it is an email address.
 By default the check is strict: letters, digits and `. _ % + -` before the `@`, and a domain of letters, digits and hyphens with at least one dot. That keeps out quotes, apostrophes, backslashes, spaces, angle brackets and braces, so the output is safe inside a quoted SQL string or an HTML attribute.
 
 The trade-off: a valid address with an apostrophe, such as `o'neil@example.com`, gets the fallback. If you need those addresses, use `rfc="yes"`.
+
+### `:safe_url`
+
+Outputs the value only when it is a well-formed `http` or `https` URL, so a link or redirect taken from a parameter or the request can go into an `href`.
+
+```
+<a href="{embed:link:safe_url default='/'}">More</a>
+{get:return:safe_url relative="yes" domains="example.com|*.example.com" default="/"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `schemes` | `http\|https` | Allowed schemes |
+| `relative` | no | `yes` also allows paths on this site starting with a single `/` (`/shop?page=2`). Without it, a path gives the fallback |
+| `domains` | any | Only these hosts. `*.example.com` matches subdomains, but not `example.com` itself; list both if you want both. Relative paths aren't affected |
+
+Rejected:
+
+- `javascript:`, `data:` and every other scheme not in `schemes`, in any case and even when entity-encoded (`&#106;avascript:`).
+- Protocol-relative `//evil.com`, and `/\evil.com`, which browsers treat the same way.
+- A user name or password (`https://good.com@evil.com` goes to `evil.com`).
+- Characters a URL can't contain unencoded: spaces, quotes (including `'`), `<` `>`, backslashes and braces, plus broken `%` escapes. That also makes the output safe inside a quoted attribute.
+- Hosts with accented letters; use the `xn--` form.
+
+Entities are decoded first, so `&amp;` in a query string is output as `&`.
+
+### `:uuid`
+
+Outputs the value only when it is a UUID (`8-4-4-4-12` hex digits). The output is lower case.
+
+```
+{get:token:uuid}
+{segment_3:uuid version="4"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `version` | any | Only this UUID version (1 to 8) |
+
+Braces and the 32-digit form without hyphens give the fallback.
+
+### `:hex_color`
+
+Outputs the value only when it is a hex colour: 3 or 6 hex digits, with or without `#`. The output is lower case with a `#`, ready for a `style` attribute.
+
+```
+<div style="background: {embed:bg:hex_color default='#ffffff'}">
+{get:c:hex_color alpha="yes" hash="no"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `alpha` | no | `yes` also allows 4- and 8-digit colours with transparency |
+| `hash` | yes | `no` outputs without the `#` |
+
+### `:ip`
+
+Outputs the value only when it is an IPv4 or IPv6 address.
+
+```
+{embed:server:ip version="4" public="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `version` | either | `4` or `6` for only that kind |
+| `public` | no | `yes` rejects private and reserved ranges (`10.x`, `192.168.x`, `127.x`, `::1` and so on) |
+
+### `:charset`
+
+Outputs the value only when every character is one of the allowed kinds. A flexible guard for search terms, references, codes and names.
+
+```
+{get:q:charset allow="alpha|digits|space" max_length="50"}
+{get:ref:charset allow="alnum|dash" min_length="6" max_length="12"}
+{embed:name:charset allow="alpha|space|dash" extra="'" unicode="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `allow` | none | Kinds of character: `alpha` (A–Z, a–z), `digits` (0–9), `alnum` (both), `space` (the space character only, not tabs or new lines), `dash`, `underscore`, `dot`, `comma`. With none, everything gives the fallback |
+| `extra` | none | Other characters to allow, written out: `extra="'"` or `extra="@+"`. **Allowing quotes, `<` `>` or braces makes the output unsafe in SQL, HTML or templates** |
+| `unicode` | no | `yes` lets `alpha` include accented and non-Latin letters (é, ß, Ж) and `digits` include other scripts' digits |
+
+### `:base64`
+
+Outputs the value only when it is valid base64. The value is passed through as it is, not decoded.
+
+```
+{get:token:base64}
+{segment_3:base64 url_safe="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `url_safe` | no | `yes` uses the URL-safe alphabet (`-` and `_` instead of `+` and `/`), with the `=` padding optional |
+
+Use `url_safe` for values in URLs: a `+` in a query string arrives as a space.
+
+### `:yes_no`
+
+Turns a yes/no word into `yes` or `no`. `y`, `yes`, `true`, `1` and `on` give `yes`; `n`, `no`, `false`, `0` and `off` give `no` (any case). Anything else gives the fallback. For feeding request values into EE's yes/no parameters.
+
+```
+{exp:channel:entries show_future_entries="{get:future:yes_no default='no'}"}
+{get:sale:yes_no true="1" false="0"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `true` | `yes` | Output for a yes word |
+| `false` | `no` | Output for a no word |
+
+### `:is_true`
+
+Outputs `yes` when the value is `y`, `yes`, `true`, `1` or `on` (any case); anything else, including empty values, gives the fallback. **`:is_false`** is the mirror: `yes` for `n`, `no`, `false`, `0` or `off`.
+
+```
+{if "{get:sale:is_true}"}<p>Sale prices shown</p>{/if}
+{if "{embed:show_price:is_false}"}<p>Call for price</p>{/if}
+{embed:show_price:is_true output="1" default="0"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `output` | `yes` | What to output when the value matches |
 
 ### `:not_empty`
 

@@ -4,6 +4,20 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] — 2026-11-30
+
+### Added
+- `:safe_url` guard: `http`/`https` URLs only (`schemes`), no user info, no protocol-relative
+  or backslash tricks, no characters that need encoding; `relative`, `domains` (with `*.`).
+- `:uuid` guard (lower-case output; `version`).
+- `:hex_color` guard (`#`-prefixed lower-case output; `alpha`, `hash`).
+- `:ip` guard (`version`, `public`).
+- `:charset` guard: `allow` classes (`alpha`, `digits`, `alnum`, `space`, `dash`, `underscore`,
+  `dot`, `comma`), `extra` characters, `unicode`.
+- `:base64` guard: valid base64 passed through (`url_safe`).
+- `:yes_no` guard: yes/no words to `yes`/`no` (`true`, `false` to change the words).
+- `:is_true` and `:is_false` guards: `yes` (or `output`) when the value is a yes or no word.
+
 ## [1.3.0] — 2026-11-30
 
 ### Added
@@ -79,6 +93,7 @@ All notable changes to this add-on are documented here. The format follows
   fallback (`default`); `unsigned`, `min` and `max` parameters; decodes HTML entities and trims
   before checking; also available as `:extra_modifiers_integer`.
 
+[1.4.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.0.0...v1.1.0

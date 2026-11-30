@@ -27,16 +27,27 @@ abstract class Modifier implements ModifierInterface
      */
     protected function flag($params, $name, $fallback = false)
     {
-        $value = strtolower(trim($this->param($params, $name)));
+        $value = self::boolean($this->param($params, $name));
 
-        if (in_array($value, array('y', 'yes', '1', 'true', 'on'), true)) {
+        return $value === null ? $fallback : $value;
+    }
+
+    /**
+     * true for y, yes, true, 1 and on; false for n, no, false, 0 and off (any case,
+     * surrounding spaces ignored); null for anything else.
+     */
+    public static function boolean($value)
+    {
+        $value = strtolower(trim((string) $value));
+
+        if (in_array($value, array('y', 'yes', 'true', '1', 'on'), true)) {
             return true;
         }
-        if (in_array($value, array('n', 'no', '0', 'false', 'off'), true)) {
+        if (in_array($value, array('n', 'no', 'false', '0', 'off'), true)) {
             return false;
         }
 
-        return $fallback;
+        return null;
     }
 
     /**

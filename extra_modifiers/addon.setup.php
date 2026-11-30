@@ -12,7 +12,7 @@
  */
 
 if (! defined('EXTRA_MODIFIERS_VERSION')) {
-    define('EXTRA_MODIFIERS_VERSION', '1.3.0');
+    define('EXTRA_MODIFIERS_VERSION', '1.4.0');
 }
 
 return array(
@@ -34,6 +34,15 @@ return array(
         'slug',
         'date',
         'email',
+        'safe_url',
+        'uuid',
+        'hex_color',
+        'ip',
+        'charset',
+        'base64',
+        'yes_no',
+        'is_true',
+        'is_false',
         'not_empty',
         'has_content',
         'fallback',
