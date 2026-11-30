@@ -12,7 +12,7 @@
  */
 
 if (! defined('EXTRA_MODIFIERS_VERSION')) {
-    define('EXTRA_MODIFIERS_VERSION', '1.1.0');
+    define('EXTRA_MODIFIERS_VERSION', '1.2.0');
 }
 
 return array(
@@ -20,13 +20,18 @@ return array(
     'author_url'  => 'https://github.com/ignetic/ee-extra-modifiers',
     'docs_url'    => 'https://github.com/ignetic/ee-extra-modifiers#readme',
     'name'        => 'Extra Modifiers',
-    'description' => 'Extra variable modifiers: guards that output a value only when it is valid (:integer, :email, :not_empty), and formatters (:lowercase, :title_case and more).',
+    'description' => 'Extra variable modifiers: guards that output a value only when it is valid (:integer, :one_of, :email, :date, :not_empty and more), and formatters (:strip_tags, :title_case and more).',
     'version'     => EXTRA_MODIFIERS_VERSION,
     'namespace'   => 'Ignetic\ExtraModifiers',
     'settings_exist' => false,
     'modifiers'   => array(
         // Guards
         'integer',
+        'integer_list',
+        'decimal',
+        'one_of',
+        'slug',
+        'date',
         'email',
         'not_empty',
         'has_content',
@@ -37,5 +42,6 @@ return array(
         'ucfirst',
         'title_case',
         'sentence_case',
+        'strip_tags',
     ),
 );

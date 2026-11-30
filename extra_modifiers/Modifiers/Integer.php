@@ -25,7 +25,27 @@ class Integer extends Guard
 {
     protected function check($value, array $params)
     {
-        $pattern = $this->flag($params, 'unsigned') ? '/^\+?[0-9]+$/D' : '/^[+-]?[0-9]+$/D';
+        return self::parse(
+            $value,
+            $this->flag($params, 'unsigned'),
+            $this->intParam($params, 'min'),
+            $this->intParam($params, 'max')
+        );
+    }
+
+    /**
+     * A normalised whole number, or null when $value isn't one or is out of range.
+     * Shared with :integer_list.
+     *
+     * @param string   $value    already decoded and trimmed
+     * @param bool     $unsigned reject negative numbers
+     * @param int|null $min
+     * @param int|null $max
+     * @return string|null
+     */
+    public static function parse($value, $unsigned = false, $min = null, $max = null)
+    {
+        $pattern = $unsigned ? '/^\+?[0-9]+$/D' : '/^[+-]?[0-9]+$/D';
 
         if (! preg_match($pattern, $value)) {
             return null;
@@ -41,15 +61,11 @@ class Integer extends Guard
         $out = ($negative ? '-' : '') . $digits;
 
         // Range checks compare as numbers only when they fit in an integer; a longer string is out of range
-        foreach (array('min', 'max') as $bound) {
-            $limit = $this->intParam($params, $bound);
-            if ($limit === null) {
-                continue;
-            }
+        if ($min !== null || $max !== null) {
             if (strlen($digits) > 18) {
                 return null;
             }
-            if (($bound === 'min' && (int) $out < $limit) || ($bound === 'max' && (int) $out > $limit)) {
+            if (($min !== null && (int) $out < $min) || ($max !== null && (int) $out > $max)) {
                 return null;
             }
         }

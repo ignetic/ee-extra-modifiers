@@ -20,11 +20,15 @@ Each modifier is also available with the add-on's prefix, such as `:extra_modifi
 
 | Guards | Formatters |
 | --- | --- |
-| [`:integer`](#integer) whole numbers | [`:lowercase`](#lowercase-and-uppercase) |
-| [`:email`](#email) email addresses | [`:uppercase`](#lowercase-and-uppercase) |
-| [`:not_empty`](#not_empty) visible content (also `:has_content`) | [`:ucfirst`](#ucfirst) |
-| [`:fallback`](#fallback) a value for empty values | [`:title_case`](#title_case) |
-| | [`:sentence_case`](#sentence_case) |
+| [`:integer`](#integer) whole numbers | [`:strip_tags`](#strip_tags) |
+| [`:integer_list`](#integer_list) lists of IDs | [`:lowercase`](#lowercase-and-uppercase) |
+| [`:decimal`](#decimal) decimal numbers | [`:uppercase`](#lowercase-and-uppercase) |
+| [`:one_of`](#one_of) a value from a list | [`:ucfirst`](#ucfirst) |
+| [`:slug`](#slug) URL slugs | [`:title_case`](#title_case) |
+| [`:date`](#date) real dates | [`:sentence_case`](#sentence_case) |
+| [`:email`](#email) email addresses | |
+| [`:not_empty`](#not_empty) visible content (also `:has_content`) | |
+| [`:fallback`](#fallback) a value for empty values | |
 
 ## Guards
 
@@ -39,6 +43,8 @@ Every guard accepts these parameters:
 | `max_length` | none | More characters than this fails |
 
 Because the fallback is empty unless set, guards work in conditionals: `{if "{get:id:integer}"}…{/if}`.
+
+**Before using guards in SQL or tag parameters, read [Using guards safely](#using-guards-safely)**: a variable that doesn't exist never reaches the modifier, and some EE parameters ignore an empty value.
 
 ### `:integer`
 
@@ -68,11 +74,113 @@ ExpressionEngine escapes values passed to its own tags' parameters, but `{exp:qu
 {!-- Unsafe: ?entry_id=1' UNION SELECT ... breaks out of the quotes --}
 {exp:query sql="SELECT title FROM exp_channel_titles WHERE entry_id = '{embed:entry_id}'"}
 
-{!-- Safe: anything that isn't a whole number becomes 0, which matches nothing --}
-{exp:query sql="SELECT title FROM exp_channel_titles WHERE entry_id = '{embed:entry_id:integer default="0"}'"}
+{!-- Safe: anything that isn't a whole number becomes 0, which matches nothing;
+     the {if} skips the query when the embed parameter wasn't passed at all --}
+{if "{embed:entry_id:integer}"}
+{exp:query sql="SELECT title FROM exp_channel_titles WHERE entry_id = '{embed:entry_id:integer default="0"}'"}…{/exp:query}
+{/if}
 ```
 
 Use it on early-parsed values (embed parameters, `{segment_N}`, Mo' Variables' `{get:...}`). A value produced by another tag, such as `{exp:request:get}`, is only resolved inside that tag's own output, so check it there.
+
+### `:integer_list`
+
+Outputs a list of whole numbers, such as entry IDs, only when every item is one. For SQL `IN ()` lists and EE parameters like `entry_id="1|2|3"`.
+
+```
+{exp:channel:entries entry_id="{get:ids:integer_list default='-1'}"}            1|2|3, or -1 (matches nothing)
+WHERE entry_id IN ({get:ids:integer_list output_separator="," default="0"})    1,2,3, or 0
+{get:ids:integer_list invalid="drop" max_items="50" unique="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `separator` | `\|,` | Characters that separate items in the input (any of them) |
+| `output_separator` | `\|` | What goes between items in the output. Use `,` for SQL |
+| `invalid` | reject | `drop` leaves out bad items instead of rejecting the whole list |
+| `max_items` | none | More items than this gives the fallback |
+| `unique` | no | `yes` removes repeated numbers |
+| `unsigned`, `min`, `max` | | As `:integer`, applied to each item |
+
+- By default one bad item rejects the whole list, so `1|2' OR 1=1` gives the fallback.
+- Empty items, from `1,,2` or a trailing comma, are ignored. Each item is normalised as `:integer` does (`007` gives `7`).
+- If no valid items remain, the output is the fallback.
+- In `entry_id=` use `default="-1"`, not `0` or empty: EE ignores `entry_id=""` and `entry_id="0"` and lists every entry. See [Using guards safely](#using-guards-safely).
+
+### `:decimal`
+
+Outputs the value only when the whole of it is a decimal number: digits with an optional sign and one full stop.
+
+```
+{get:max_price:decimal}
+{get:price:decimal unsigned="yes" places="2" min="0.01" max="10000" default=""}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `unsigned` | no | `yes` rejects negative numbers |
+| `places` | none | The most decimal places allowed. More gives the fallback; nothing is rounded |
+| `min`, `max` | none | Inclusive range, compared exactly with no floating-point rounding. A bound that isn't a decimal number is ignored |
+
+- Thousands separators (`1,000`), a comma as the decimal point (`12,5`), exponents (`1e5`), `NaN` and `INF` give the fallback.
+- The output is normalised: no `+`, no leading zeros, a `0` before a leading full stop, no trailing full stop (` 007.50 ` gives `7.50`, `.5` gives `0.5`). Trailing zeros after the point are kept.
+
+### `:one_of`
+
+Outputs the value only when it is one of a list of allowed values. The output is the allowed value **as written in the list**, not the input, so with the default case-insensitive match `TITLE` gives `title`.
+
+This is the safe way to let a request choose an SQL column or sort direction, which can't be put in quotes:
+
+```
+{if "{get:sort:one_of values='title|entry_date'}" && "{get:dir:one_of values='asc|desc'}"}
+{exp:query sql="SELECT title FROM exp_channel_titles
+  ORDER BY {get:sort:one_of values="title|entry_date"}
+  {get:dir:one_of values="asc|desc"}"}…{/exp:query}
+{/if}
+
+{exp:channel:entries orderby="{get:sort:one_of values='title|date' default='date'}"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `values` | none | The allowed values, separated by `\|`. With no list, everything gives the fallback |
+| `case_sensitive` | no | `yes` means `Title` doesn't match `title` |
+
+### `:slug`
+
+Outputs the value only when it is a URL slug: letters, digits, hyphens and underscores. Unlike EE's `:url_slug`, which turns any text into a slug, this rejects anything that isn't one already, so a segment or request value can be trusted in a URL, a parameter or a quoted SQL string.
+
+```
+{if "{segment_2:slug}"}{exp:channel:entries url_title="{segment_2:slug}"}…{/exp:channel:entries}{/if}
+{segment_3:slug lowercase="yes" max_length="200"}
+{segment_4:slug dots="yes"}                         file.pdf
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `lowercase` | no | `yes` rejects capital letters |
+| `dots` | no | `yes` also allows full stops between characters (`file.pdf`), but not two in a row or at either end, so `..` can't get through |
+
+Accented letters (`café`) give the fallback.
+
+### `:date`
+
+Outputs the value only when it is a real date in the expected format. `2026-02-30` is rejected, not rolled over to 2 March.
+
+```
+{get:from:date}                                                 2026-11-30, or nothing
+{get:from:date input_format="d/m/Y" output_format="Y-m-d"}      30/11/2026 gives 2026-11-30
+{get:from:date min="2020-01-01" max="today" default=""}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `input_format` | `Y-m-d` | The format the value must match exactly, in [PHP `date()` letters](https://www.php.net/manual/en/datetime.format.php) |
+| `output_format` | as given | Reformat the output, such as `Y-m-d` for SQL |
+| `min`, `max` | none | Inclusive range, written in `input_format`, or `today`. A bound that isn't a valid date is ignored |
+
+- Times work too: `input_format="Y-m-d H:i"`. Values are checked as written, with no time zone conversion; `today` is midnight UTC.
+- The parameters aren't called `format`, because EE treats `{var format="..."}` as a date variable.
 
 ### `:email`
 
@@ -127,6 +235,28 @@ Outputs the value, or the `value` parameter when it is empty or only whitespace 
 
 ## Formatters
 
+### `:strip_tags`
+
+Removes HTML tags, leaving the text. For meta descriptions, plain-text excerpts and alt text.
+
+```
+<meta name="description" content="{body:strip_tags:attr_safe}">
+{body:strip_tags allow="em|strong"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `allow` | none | Tags to keep, such as `em\|strong\|a`. Kept tags lose their attributes |
+| `keep_attributes` | no | `yes` keeps kept tags' attributes. **Only for trusted content**: attributes can carry JavaScript (`onclick`, `href="javascript:..."`) |
+| `collapse` | yes | `no` keeps the original spacing. By default runs of whitespace become one space and the ends are trimmed |
+
+How it differs from PHP's `strip_tags()` and EE's `:limit`:
+
+- Text after a bare `<` survives: `x <3 y` stays as it is.
+- The contents of `script`, `style`, `template` and `noscript` elements are removed, not left as text.
+- Block tags and line breaks become spaces, so `<p>One</p><p>Two</p>` gives `One Two`, not `OneTwo`.
+- Entities such as `&amp;` are left as they are, so the output is still HTML text.
+
 The case formatters handle accented and non-Latin letters (`éclair` gives `Éclair`). They change only text: HTML tags, entities and `{variables}` are left exactly as they are, so links, `&amp;` and `{filedir_1}` survive `:uppercase`.
 
 ### `:lowercase` and `:uppercase`
@@ -178,6 +308,49 @@ Lowercases the text, then uppercases the first letter of each sentence. A senten
 | `force` | yes | `no` keeps existing capitals and only fixes sentence starts |
 
 Lowercasing loses the capitals in names, acronyms and "I"; use `force="no"` where that matters.
+
+## Using guards safely
+
+Guards fail closed: a bad value becomes the fallback, so nothing can be injected. Two things in ExpressionEngine itself can still leave a template broken or too open.
+
+### A missing variable never reaches the modifier
+
+EE only runs a modifier on a variable that exists. If `?sort` isn't in the URL, Mo' Variables doesn't define `{get:sort}`; if an embed doesn't pass `entry_id=`, there is no `{embed:entry_id}`. EE then removes the tag without calling the modifier, so **`default` is not applied** and the output is empty:
+
+```
+{!-- With no ?sort in the URL this becomes "ORDER BY  LIMIT 1", and the page errors --}
+ORDER BY {get:sort:one_of values="title|entry_date" default="entry_date"} LIMIT 1
+```
+
+Either of these fixes it:
+
+- **Wrap the tag in a conditional.** A missing variable and a failed guard are both empty, so one check covers both:
+
+  ```
+  {if "{get:sort:one_of values='title|entry_date'}"}
+    {exp:query sql="… ORDER BY {get:sort:one_of values='title|entry_date'}"}…{/exp:query}
+  {if:else}
+    {exp:query sql="… ORDER BY entry_date"}…{/exp:query}
+  {/if}
+  ```
+
+- **For embeds, always pass the parameter**, even as an empty value. Then the variable exists, the modifier runs and `default` applies: `{embed="site/.list" entry_id=""}` makes `{embed:entry_id:integer default="0"}` give `0`.
+
+### Some EE parameters ignore an empty value
+
+An empty parameter usually means "no filter". For guards feeding tag parameters, that turns a rejected value into "everything":
+
+| Parameter | Ignored, so every entry is listed | Matches nothing |
+| --- | --- | --- |
+| `entry_id=` | `""` and `"0"` | `"-1"` |
+| `url_title=` | `""` | wrap in `{if}` |
+
+```
+{exp:channel:entries entry_id="{get:ids:integer_list default='-1'}" dynamic="no"}
+{if "{segment_2:slug}"}{exp:channel:entries url_title="{segment_2:slug}"}…{/exp:channel:entries}{/if}
+```
+
+For any other parameter, check what an empty value does before relying on a guard's fallback, or wrap the tag in `{if}`.
 
 ## Known issues
 

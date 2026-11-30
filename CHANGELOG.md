@@ -4,6 +4,30 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-11-30
+
+### Added
+- `:one_of` guard: the value only if it is in a `values` list, output as written in the list
+  (case-insensitive by default; `case_sensitive`). For SQL `ORDER BY` columns and directions.
+- `:integer_list` guard: lists of whole numbers for SQL `IN ()` and `entry_id=` parameters;
+  `separator`, `output_separator`, `invalid="drop"`, `max_items`, `unique`, and `unsigned`,
+  `min`, `max` per item. One bad item rejects the list by default.
+- `:decimal` guard: decimal numbers with `unsigned`, `places` and exact `min`/`max`.
+- `:slug` guard: letters, digits, hyphens and underscores only; `lowercase`, `dots`.
+- `:date` guard: real dates in `input_format` (default `Y-m-d`), optional `output_format`,
+  `min`/`max` (or `today`).
+- `:strip_tags` formatter: removes tags but keeps text after a bare `<`, drops script and style
+  contents, turns block tags into spaces; `allow` (attributes removed unless `keep_attributes`),
+  `collapse`.
+
+- README: "Using guards safely" section. A variable that doesn't exist never reaches a modifier,
+  so `default` isn't applied (wrap the tag in `{if}`, or pass embed parameters even when empty).
+  EE ignores `entry_id=""`, `entry_id="0"` and `url_title=""` (use `default="-1"` for `entry_id`).
+
+### Changed
+- `:integer`'s check is now a shared `Integer::parse()`, used by `:integer_list`.
+- README examples for `:integer`, `:one_of` and `:slug` now wrap the tag in `{if}`.
+
 ## [1.1.0] — 2026-11-30
 
 ### Added
@@ -34,5 +58,6 @@ All notable changes to this add-on are documented here. The format follows
   fallback (`default`); `unsigned`, `min` and `max` parameters; decodes HTML entities and trims
   before checking; also available as `:extra_modifiers_integer`.
 
+[1.2.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ignetic/ee-extra-modifiers/releases/tag/v1.0.0
