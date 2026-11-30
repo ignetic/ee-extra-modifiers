@@ -20,24 +20,24 @@ Each modifier is also available with the add-on's prefix, such as `:extra_modifi
 
 | Guards | Formatters |
 | --- | --- |
-| [`:integer`](#integer) whole numbers | [`:strip_tags`](#strip_tags) |
-| [`:integer_list`](#integer_list) lists of IDs | [`:random`](#random) |
-| [`:decimal`](#decimal) decimal numbers | [`:lowercase`](#lowercase-and-uppercase) |
-| [`:one_of`](#one_of) a value from a list | [`:uppercase`](#lowercase-and-uppercase) |
-| [`:one_of_list`](#one_of_list) several values from a list | [`:ucfirst`](#ucfirst) |
-| [`:slug`](#slug) URL slugs | [`:title_case`](#title_case) |
-| [`:date`](#date) real dates | [`:sentence_case`](#sentence_case) |
-| [`:email`](#email) email addresses |  |
-| [`:safe_url`](#safe_url) http/https links |  |
-| [`:uuid`](#uuid) UUIDs |  |
-| [`:hex_color`](#hex_color) hex colours |  |
-| [`:ip`](#ip) IP addresses |  |
-| [`:charset`](#charset) allowed characters |  |
-| [`:base64`](#base64) base64 values |  |
-| [`:yes_no`](#yes_no) yes/no words |  |
-| [`:is_true`](#is_true) truthy values (also `:is_false`) |  |
-| [`:not_empty`](#not_empty) visible content (also `:has_content`) |  |
-| [`:fallback`](#fallback) a value for empty values |  |
+| [`:integer`](#integer) whole numbers | [`:strip_tags`](#strip_tags) remove HTML |
+| [`:integer_list`](#integer_list) lists of IDs | [`:word_limit`](#word_limit) shorten to N words |
+| [`:decimal`](#decimal) decimal numbers | [`:word_count`](#word_count) words or reading time |
+| [`:one_of`](#one_of) a value from a list | [`:substr`](#substr) part of the text |
+| [`:one_of_list`](#one_of_list) several values from a list | [`:highlight`](#highlight) mark search words |
+| [`:slug`](#slug) URL slugs | [`:nl2br`](#nl2br) line breaks to `<br>` |
+| [`:date`](#date) real dates | [`:external_links`](#external_links) target/rel on outside links |
+| [`:email`](#email) email addresses | [`:encode_email`](#encode_email) hide addresses from scrapers |
+| [`:safe_url`](#safe_url) http/https links | [`:lowercase`](#lowercase-and-uppercase) |
+| [`:uuid`](#uuid) UUIDs | [`:uppercase`](#lowercase-and-uppercase) |
+| [`:hex_color`](#hex_color) hex colours | [`:ucfirst`](#ucfirst) |
+| [`:ip`](#ip) IP addresses | [`:title_case`](#title_case) |
+| [`:charset`](#charset) allowed characters | [`:sentence_case`](#sentence_case) |
+| [`:base64`](#base64) base64 values | [`:pad`](#pad) pad to a length |
+| [`:yes_no`](#yes_no) yes/no words | [`:roman`](#roman) Roman numerals |
+| [`:is_true`](#is_true) truthy values (also `:is_false`) | [`:hash`](#hash) sha256, md5 … |
+| [`:not_empty`](#not_empty) visible content (also `:has_content`) | [`:random`](#random) pick from a list |
+| [`:fallback`](#fallback) a value for empty values | [`:base64_encode`](#base64_encode) also `:base64_decode` |
 
 ## Parameters
 
@@ -451,6 +451,109 @@ Picks an item at random from a list held in the variable.
 - Empty items are ignored; an empty list gives an empty string.
 - Cached output stays the same until the cache expires: template caching, tag caching (`cache="yes"`) and static page caches all freeze the pick.
 
+### `:word_limit`
+
+Shortens text to a number of words, adding `…` when it cuts. HTML tags are removed first, because cutting HTML part-way would leave tags unclosed. EE's own `:limit` cuts by characters instead.
+
+```
+{summary:word_limit words="30"}
+{body:word_limit words="50" end="&#32;[more]"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `words` | 30 | How many words to keep |
+| `end` | `…` | Added when the text was cut. Write a leading space as `&#32;` |
+
+### `:word_count`
+
+Counts the words, ignoring HTML tags, or gives a reading time. A word is a run of letters and digits in any script, which may contain apostrophes and hyphens (`don't`, `well-known`).
+
+```
+{body:word_count} words
+{body:word_count per_minute="200"} min read
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `per_minute` | none | Give minutes to read at this many words a minute instead, rounded up, at least 1 |
+
+### `:substr`
+
+Part of the text, by character position. It counts characters, not bytes, and an entity such as `&amp;` counts as one, so nothing is cut in half. For text with tags, chain `:strip_tags` first.
+
+```
+{title:substr length="1"}        first letter, for A–Z indexes
+{code:substr start="-4"}         last four characters
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `start` | 0 | Where to start; negative counts from the end |
+| `length` | the rest | How many characters; negative leaves that many off the end |
+
+### `:highlight`
+
+Wraps search words in `<mark>`, for search results. Matching ignores case and works in any script. Only text is searched, so a search for `href` doesn't break links, and the marked text comes from the value itself, so a phrase from the request can't add HTML.
+
+```
+{title:highlight phrase="{get:q}"}
+{excerpt:highlight phrase="{embed:keywords}" tag="strong" class="hit"}
+{title:highlight phrase="red lamp" exact="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `phrase` | none | What to highlight. Each word is highlighted separately |
+| `exact` | no | `yes` highlights only the whole phrase |
+| `min_letters` | 2 | Shorter words in the phrase are ignored |
+| `tag` | `mark` | `mark`, `strong`, `em`, `b` or `span` |
+| `class` | none | A class for the tag |
+
+### `:nl2br`
+
+Turns line breaks into `<br>`, for plain text shown as HTML, such as addresses. The text is escaped first (`&`, `<`, `>`, quotes, and braces as `&#123;`), because plain text isn't HTML.
+
+```
+{address:nl2br}
+{notes:nl2br escape="no" xhtml="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `escape` | yes | `no` when the value is already HTML |
+| `xhtml` | no | `yes` writes `<br />` |
+
+### `:external_links`
+
+Adds `target="_blank"`, `rel="noopener noreferrer"` and optionally a class to links that go to other sites, for rich-text fields. A link is external when its `href` is an `http(s)` or `//` URL whose host isn't this site: the site URL's host in EE, plus any `domains`. Existing `target` attributes are kept; `rel` and `class` values are added to any already there.
+
+```
+{body:external_links}
+{body:external_links class="external" domains="shop.example.com|*.example.com"}
+{body:external_links target="" rel="nofollow"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `target` | `_blank` | `target=""` adds none |
+| `rel` | `noopener noreferrer` | `rel=""` adds none |
+| `class` | none | A class to add |
+| `domains` | none | More hosts that count as this site. `*.example.com` matches subdomains |
+
+### `:encode_email`
+
+Hides email addresses from simple scrapers by writing each character as an HTML entity. Browsers show and follow the addresses as normal. Addresses in text and in `mailto:` links are both encoded, with no JavaScript. It deters simple harvesters, not determined ones.
+
+```
+{body:encode_email}
+{contact_text:encode_email link="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `link` | no | `yes` also turns addresses in text (not already in a link) into `mailto:` links |
+
 The case formatters handle accented and non-Latin letters (`éclair` gives `Éclair`). They change only text: HTML tags, entities and `{variables}` are left exactly as they are, so links, `&amp;` and `{filedir_1}` survive `:uppercase`.
 
 ### `:lowercase` and `:uppercase`
@@ -502,6 +605,68 @@ Lowercases the text, then uppercases the first letter of each sentence. A senten
 | `force` | yes | `no` keeps existing capitals and only fixes sentence starts |
 
 Lowercasing loses the capitals in names, acronyms and "I"; use `force="no"` where that matters.
+
+### `:pad`
+
+Pads text to a length, by default with zeros on the left. Longer text is left as it is.
+
+```
+{order_id:pad length="6"}                       42 gives 000042
+{name:pad length="10" char="." side="right"}    "Tea" gives "Tea......."
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `length` | none | The length to pad to, in characters |
+| `char` | `0` | The padding character(s) |
+| `side` | `left` | `left`, `right` or `both` |
+
+### `:roman`
+
+Writes a whole number from 1 to 3999 in Roman numerals; anything else is left as it is.
+
+```
+{count:roman}                     4 gives IV
+{chapter:roman lowercase="yes"}   9 gives ix
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `lowercase` | no | `yes` for lower-case numerals |
+
+### `:hash`
+
+A hash of the value as lower-case hex, for cache keys, Gravatar URLs and anonymous IDs. Not for passwords.
+
+```
+https://gravatar.com/avatar/{email:hash trim="yes" lowercase="yes"}
+{entry_id:hash algo="md5" length="8"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `algo` | `sha256` | Any algorithm PHP's `hash()` supports: `sha1`, `md5`, `sha512`, `crc32b` … An unknown one gives an empty string |
+| `trim` | no | `yes` trims spaces first |
+| `lowercase` | no | `yes` lowercases first |
+| `length` | all | Keep only this many characters |
+
+### `:base64_encode`
+
+Encodes the value as base64.
+
+```
+{entry_id:base64_encode url_safe="yes"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `url_safe` | no | `yes` uses `-` and `_` instead of `+` and `/`, without `=` padding, for URLs |
+
+**`:base64_decode`** decodes it again. Invalid base64 gives `default` (empty unless set). Decoding can produce anything, including HTML and EE tags, so **the result is escaped by default**: `&`, `<`, `>` and quotes become entities, and braces become `&#123;` `&#125;`. Add `raw="yes"` only for values you encoded yourself. It also takes `url_safe`.
+
+```
+{get:msg:base64_decode url_safe="yes"}
+```
 
 ## Using guards safely
 

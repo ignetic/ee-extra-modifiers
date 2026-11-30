@@ -4,6 +4,23 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] — 2026-11-30
+
+### Added
+- `:word_limit` (`words`, `end`) and `:word_count` (`per_minute` for reading time); both ignore
+  HTML tags.
+- `:substr` (`start`, `length`): character-based, entities count as one character.
+- `:highlight`: marks search words in text only (`phrase`, `exact`, `min_letters`, `tag`, `class`).
+- `:nl2br`: escapes plain text first (`escape="no"` for HTML), `xhtml`.
+- `:external_links`: `target`, `rel` (merged) and `class` on links to other hosts; `domains`.
+- `:encode_email`: addresses in text and `mailto:` links as entities; `link` to link plain addresses.
+- `:pad` (`length`, `char`, `side`), `:roman` (`lowercase`), `:hash` (`algo`, `trim`, `lowercase`,
+  `length`).
+- `:base64_encode` and `:base64_decode` (`url_safe`; decoded output escaped unless `raw="yes"`).
+
+### Changed
+- `Strip_tags::strip()` is shared with `:word_limit` and `:word_count`.
+
 ## [1.4.0] — 2026-11-30
 
 ### Added
@@ -93,6 +110,7 @@ All notable changes to this add-on are documented here. The format follows
   fallback (`default`); `unsigned`, `min` and `max` parameters; decodes HTML entities and trims
   before checking; also available as `:extra_modifiers_integer`.
 
+[1.5.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.1.0...v1.2.0

@@ -109,4 +109,30 @@ class Text
     {
         return (bool) preg_match('/^(?:&nbsp;|&#160;|&#x0*a0;|<br\b[^>]*>|<\/?(?:p|div|li|h[1-6]|td|th|tr|blockquote)\b[^>]*>)$/i', $piece);
     }
+
+    /**
+     * Split text into characters, treating each HTML entity (&amp;) as one character,
+     * so cutting text never leaves half an entity. Invalid UTF-8 gives bytes.
+     */
+    public static function tokens($value)
+    {
+        if (preg_match_all('/&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});|./su', (string) $value, $m) === false) {
+            return str_split((string) $value);
+        }
+
+        return $m[0];
+    }
+
+    /**
+     * Encode text for HTML output: & < > " ' as entities, and braces as &#123; &#125;
+     * so the output can't become an EE tag.
+     */
+    public static function escape($value)
+    {
+        return str_replace(
+            array('{', '}'),
+            array('&#123;', '&#125;'),
+            htmlspecialchars((string) $value, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8')
+        );
+    }
 }

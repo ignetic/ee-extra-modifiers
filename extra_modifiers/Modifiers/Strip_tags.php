@@ -33,10 +33,23 @@ class Strip_tags extends Formatter
         $allow = array_filter(array_map(function ($tag) {
             return preg_replace('/[^a-z0-9]/', '', strtolower($tag));
         }, $this->listParam($params, 'allow')));
-        $keepAttributes = $this->flag($params, 'keep_attributes');
 
+        return self::strip($value, $allow, $this->flag($params, 'keep_attributes'), $this->flag($params, 'collapse', true));
+    }
+
+    /**
+     * Remove tags as described above. Shared with :word_limit and :word_count.
+     *
+     * @param string $value
+     * @param array  $allow          lower-case tag names to keep
+     * @param bool   $keepAttributes kept tags keep their attributes
+     * @param bool   $collapse       runs of whitespace become one space, ends trimmed
+     * @return string
+     */
+    public static function strip($value, array $allow = array(), $keepAttributes = false, $collapse = true)
+    {
         // Elements whose content isn't text, comments, CDATA and doctype/processing instructions
-        $value = preg_replace('/<(script|style|template|noscript)\b[^>]*>.*?(?:<\/\1\s*>|$)/is', ' ', $value);
+        $value = preg_replace('/<(script|style|template|noscript)\b[^>]*>.*?(?:<\/\1\s*>|$)/is', ' ', (string) $value);
         if ($value !== null) {
             $value = preg_replace('/<!--.*?(?:-->|$)|<!\[CDATA\[.*?(?:\]\]>|$)|<[!?][^>]*>/s', '', $value);
         }
@@ -58,7 +71,7 @@ class Strip_tags extends Formatter
             return '';
         }
 
-        if ($this->flag($params, 'collapse', true)) {
+        if ($collapse) {
             $collapsed = preg_replace('/[\s\x{00A0}]+/u', ' ', $value);
             $value = trim($collapsed === null ? preg_replace('/\s+/', ' ', $value) : $collapsed);
         }

@@ -12,7 +12,7 @@
  */
 
 if (! defined('EXTRA_MODIFIERS_VERSION')) {
-    define('EXTRA_MODIFIERS_VERSION', '1.4.0');
+    define('EXTRA_MODIFIERS_VERSION', '1.5.0');
 }
 
 return array(
@@ -54,5 +54,17 @@ return array(
         'sentence_case',
         'strip_tags',
         'random',
+        'word_limit',
+        'word_count',
+        'substr',
+        'pad',
+        'roman',
+        'hash',
+        'highlight',
+        'nl2br',
+        'external_links',
+        'encode_email',
+        'base64_encode',
+        'base64_decode',
     ),
 );
