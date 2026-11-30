@@ -187,7 +187,7 @@ In ExpressionEngine 7.5.28 and probably earlier, early-parsed variables with a m
 
 This affects every modifier, EE's own included (`{embed:body2:limit characters="3"}` does the same), and any early-parsed variable: embed parameters, `{segment_1}` versus `{segment_10}`, layout variables and global variables. The cause is in EE's `LegacyParser::parseModifiedVariables()`: it looks for `{embed:body…}` and doesn't check that the name stops there.
 
-Until EE fixes it, avoid giving early-parsed variables names that start with another variable's name when you use modifiers on them, for example `body_main` and `body_extra` rather than `body` and `body2`.
+It's reported to EE as [ExpressionEngine#5493](https://github.com/ExpressionEngine/ExpressionEngine/issues/5493), and it's still present in EE 7.6.0. Until EE fixes it, avoid giving early-parsed variables names that start with another variable's name when you use modifiers on them, for example `body_main` and `body_extra` rather than `body` and `body2`.
 
 ## Requirements
 
