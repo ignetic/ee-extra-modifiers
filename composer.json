@@ -1,0 +1,27 @@
+{
+    "name": "ignetic/ee-extra-modifiers",
+    "description": "Extra variable modifiers for ExpressionEngine 7+: guards and formatters for any template variable.",
+    "type": "expressionengine-addon",
+    "license": "MIT",
+    "authors": [
+        { "name": "Ignetic Media", "homepage": "https://github.com/ignetic" }
+    ],
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "autoload": {
+        "psr-4": { "Ignetic\\ExtraModifiers\\": "extra_modifiers/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Ignetic\\ExtraModifiers\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
