@@ -17,6 +17,7 @@ use Ignetic\ExtraModifiers\Library\Guard;
  * Parameters (plus default, min_length and max_length, shared by every guard):
  *   separator         characters that separate items in the input; default "|,"
  *   output_separator  what goes between items in the output; default "|"
+ *   quote             "single" or "double" = wrap each item in quotes: '1','2','3'
  *   invalid           "drop" = leave out bad items instead of rejecting the list
  *   max_items         more items than this gives the default
  *   unique            "yes" = remove repeated numbers
@@ -27,24 +28,14 @@ class Integer_list extends Guard
     protected function check($value, array $params)
     {
         $separators = $this->param($params, 'separator', '|,');
-        if ($separators === '') {
-            $separators = '|,';
-        }
-        $outputSeparator = $this->param($params, 'output_separator', '|');
         $drop = strtolower(trim($this->param($params, 'invalid'))) === 'drop';
         $unsigned = $this->flag($params, 'unsigned');
         $min = $this->intParam($params, 'min');
         $max = $this->intParam($params, 'max');
 
-        $items = preg_split('/[' . preg_quote($separators, '/') . ']/', $value);
         $out = array();
 
-        foreach ($items as $item) {
-            $item = trim($item);
-            if ($item === '') {
-                continue;
-            }
-
+        foreach (self::splitList($value, $separators === '' ? '|,' : $separators) as $item) {
             $number = Integer::parse($item, $unsigned, $min, $max);
             if ($number === null) {
                 if ($drop) {
@@ -65,6 +56,6 @@ class Integer_list extends Guard
             return null;
         }
 
-        return implode($outputSeparator, $out);
+        return $this->joinList($out, $params);
     }
 }

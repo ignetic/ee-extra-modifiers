@@ -4,6 +4,27 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-11-30
+
+### Added
+- `:one_of_list` guard: several choices, each of which must be in `values`, output as written
+  in the list; `separator`, `values_separator`, `output_separator`, `quote`, `invalid="drop"`,
+  `max_items`, `unique`, `case_sensitive`.
+- `:random` formatter: picks one item (or `count` items, without repeats) from a list in the
+  variable; `separator`, `output_separator`, `quote`.
+- `quote="single"` / `quote="double"` on `:integer_list`.
+- `values_separator` on `:one_of`, so the allowed values can be comma-separated.
+- `output_separator` decodes HTML entities, because EE trims parameter values: write
+  `",&#32;"` for a comma and a space.
+- README: a "Parameters" section (trimming, and parameters in chains).
+
+### Fixed
+- README "Using guards safely": an `{if}` around a tag doesn't stop the tag running when the
+  condition uses a missing add-on variable such as Mo' Variables' `{get:…}`; the query still runs
+  with the unparsed text and errors. The advice is now to pass request values into an embed
+  parameter and guard them there. The `{if}` wrap is still right for embed parameters, which
+  EE removes early. The `:one_of` and `:one_of_list` examples are updated to match.
+
 ## [1.2.0] — 2026-11-30
 
 ### Added
@@ -58,6 +79,7 @@ All notable changes to this add-on are documented here. The format follows
   fallback (`default`); `unsigned`, `min` and `max` parameters; decodes HTML entities and trims
   before checking; also available as `:extra_modifiers_integer`.
 
+[1.3.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ignetic/ee-extra-modifiers/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ignetic/ee-extra-modifiers/releases/tag/v1.0.0

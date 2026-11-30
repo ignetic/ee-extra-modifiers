@@ -24,11 +24,17 @@ Each modifier is also available with the add-on's prefix, such as `:extra_modifi
 | [`:integer_list`](#integer_list) lists of IDs | [`:lowercase`](#lowercase-and-uppercase) |
 | [`:decimal`](#decimal) decimal numbers | [`:uppercase`](#lowercase-and-uppercase) |
 | [`:one_of`](#one_of) a value from a list | [`:ucfirst`](#ucfirst) |
+| [`:one_of_list`](#one_of_list) several values from a list | [`:random`](#random) |
 | [`:slug`](#slug) URL slugs | [`:title_case`](#title_case) |
 | [`:date`](#date) real dates | [`:sentence_case`](#sentence_case) |
 | [`:email`](#email) email addresses | |
 | [`:not_empty`](#not_empty) visible content (also `:has_content`) | |
 | [`:fallback`](#fallback) a value for empty values | |
+
+## Parameters
+
+- **Spaces at either end of a parameter are trimmed by EE**, so `output_separator=", "` arrives as `","`. Write spaces as `&#32;` where they matter: `output_separator=",&#32;"` gives `, `. (`output_separator` decodes entities for this reason.)
+- **In a chain, every modifier receives every parameter.** `{x:strip_tags:random count="2"}` passes `count` to `:strip_tags` too, which ignores it. Where two modifiers in a chain use the same parameter name, add the modifier's name to aim it at one: `random:separator=","`.
 
 ## Guards
 
@@ -42,7 +48,7 @@ Every guard accepts these parameters:
 | `min_length` | none | Fewer characters than this fails |
 | `max_length` | none | More characters than this fails |
 
-Because the fallback is empty unless set, guards work in conditionals: `{if "{get:id:integer}"}…{/if}`.
+Because the fallback is empty unless set, guards work in conditionals: `{if "{get:id:integer}"}…{/if}`. (For tags inside the conditional, see [Using guards safely](#using-guards-safely).)
 
 **Before using guards in SQL or tag parameters, read [Using guards safely](#using-guards-safely)**: a variable that doesn't exist never reaches the modifier, and some EE parameters ignore an empty value.
 
@@ -97,6 +103,7 @@ WHERE entry_id IN ({get:ids:integer_list output_separator="," default="0"})    1
 | --- | --- | --- |
 | `separator` | `\|,` | Characters that separate items in the input (any of them) |
 | `output_separator` | `\|` | What goes between items in the output. Use `,` for SQL |
+| `quote` | none | `single` or `double` wraps each item in quotes: `'1','2','3'` |
 | `invalid` | reject | `drop` leaves out bad items instead of rejecting the whole list |
 | `max_items` | none | More items than this gives the fallback |
 | `unique` | no | `yes` removes repeated numbers |
@@ -132,19 +139,52 @@ Outputs the value only when it is one of a list of allowed values. The output is
 This is the safe way to let a request choose an SQL column or sort direction, which can't be put in quotes:
 
 ```
-{if "{get:sort:one_of values='title|entry_date'}" && "{get:dir:one_of values='asc|desc'}"}
+{!-- The page passes the request values to an embed, so they always exist (see Using guards safely) --}
+{embed="products/.sorted" sort="{get:sort}" dir="{get:dir}"}
+
+{!-- products/.sorted --}
 {exp:query sql="SELECT title FROM exp_channel_titles
-  ORDER BY {get:sort:one_of values="title|entry_date"}
-  {get:dir:one_of values="asc|desc"}"}…{/exp:query}
-{/if}
+  ORDER BY {embed:sort:one_of values='title|entry_date' default='entry_date'}
+  {embed:dir:one_of values='asc|desc' default='desc'}"}…{/exp:query}
 
 {exp:channel:entries orderby="{get:sort:one_of values='title|date' default='date'}"}
 ```
 
 | Parameter | Default | Effect |
 | --- | --- | --- |
-| `values` | none | The allowed values, separated by `\|`. With no list, everything gives the fallback |
+| `values` | none | The allowed values. With no list, everything gives the fallback |
+| `values_separator` | `\|` | Characters that separate the allowed values, such as `,` for `values="small, medium, large"` |
 | `case_sensitive` | no | `yes` means `Title` doesn't match `title` |
+
+For several choices at once, use [`:one_of_list`](#one_of_list).
+
+### `:one_of_list`
+
+Outputs a list of choices only when every item is one of the allowed values: `:one_of` for several values at once, such as colours, categories or statuses picked in a filter form. Each item is output **as written in the allowed list**, so nothing from the request reaches the output, and `quote="single"` makes a list ready for SQL.
+
+```
+{!-- The page: ?colours=red,BLUE --}
+{embed="products/.by_colour" colours="{get:colours}"}
+
+{!-- products/.by_colour: the list becomes 'red','blue'; skipped if missing or not allowed --}
+{if "{embed:colours:one_of_list values='red|green|blue'}"}
+{exp:query sql="SELECT … WHERE colour IN ({embed:colours:one_of_list values='red|green|blue' output_separator=',' quote='single'})"}…{/exp:query}
+{/if}
+
+{exp:channel:entries status="{get:status:one_of_list values='open|featured' default='open'}"}
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `values` | none | The allowed values |
+| `values_separator` | `\|` | Characters that separate the allowed values |
+| `separator` | `\|,` | Characters that separate items in the input |
+| `output_separator` | `\|` | What goes between items in the output |
+| `quote` | none | `single` or `double` wraps each item in quotes. A quote character inside a listed value is doubled, as SQL expects (`'it''s'`) |
+| `invalid` | reject | `drop` leaves out items that aren't allowed instead of rejecting the whole list |
+| `max_items` | none | More items than this gives the fallback |
+| `unique` | no | `yes` removes repeated choices |
+| `case_sensitive` | no | `yes` means `Red` doesn't match `red` |
 
 ### `:slug`
 
@@ -257,6 +297,26 @@ How it differs from PHP's `strip_tags()` and EE's `:limit`:
 - Block tags and line breaks become spaces, so `<p>One</p><p>Two</p>` gives `One Two`, not `OneTwo`.
 - Entities such as `&amp;` are left as they are, so the output is still HTML text.
 
+### `:random`
+
+Picks an item at random from a list held in the variable.
+
+```
+{embed:taglines:random}                  one of "Fast|Friendly|Free"
+{hero_images:random separator=","}
+{related_ids:random count="3"}           three different items, in random order
+```
+
+| Parameter | Default | Effect |
+| --- | --- | --- |
+| `separator` | `\|` | Characters that separate items |
+| `count` | 1 | How many items to pick. Items aren't repeated, so a count larger than the list gives the whole list, shuffled |
+| `output_separator` | `\|` | What goes between picked items |
+| `quote` | none | `single` or `double` wraps each item in quotes |
+
+- Empty items are ignored; an empty list gives an empty string.
+- Cached output stays the same until the cache expires: template caching, tag caching (`cache="yes"`) and static page caches all freeze the pick.
+
 The case formatters handle accented and non-Latin letters (`éclair` gives `Éclair`). They change only text: HTML tags, entities and `{variables}` are left exactly as they are, so links, `&amp;` and `{filedir_1}` survive `:uppercase`.
 
 ### `:lowercase` and `:uppercase`
@@ -315,26 +375,32 @@ Guards fail closed: a bad value becomes the fallback, so nothing can be injected
 
 ### A missing variable never reaches the modifier
 
-EE only runs a modifier on a variable that exists. If `?sort` isn't in the URL, Mo' Variables doesn't define `{get:sort}`; if an embed doesn't pass `entry_id=`, there is no `{embed:entry_id}`. EE then removes the tag without calling the modifier, so **`default` is not applied** and the output is empty:
+EE only runs a modifier on a variable that exists. If `?sort` isn't in the URL, Mo' Variables doesn't define `{get:sort}`; if an embed doesn't pass `entry_id=`, there is no `{embed:entry_id}`. The modifier is never called, so **`default` is not applied**.
+
+What happens next depends on the kind of variable:
+
+| Variable | When it's missing | Safe pattern |
+| --- | --- | --- |
+| Embed parameter | EE removes the tag early, so it's empty | Wrap in `{if "{embed:x:guard}"}`. This also stops tags inside the `{if}` from running. Or always pass the parameter: `{embed="…" entry_id=""}` makes `{embed:entry_id:integer default="0"}` give `0` |
+| `{segment_N}` | Always exists (empty when absent) | Guards and `default` work as normal |
+| Another add-on's variable, such as Mo' Variables' `{get:…}` | The tag is left unparsed | Pass it into an embed parameter and guard it there (below) |
+
+**An `{if}` doesn't protect tags from a missing add-on variable.** `{if "{get:sort:one_of …}"}` correctly evaluates false, but EE can't decide a condition that contains an undefined variable in its early pass, so it parses the tags inside first. A `{exp:query}` inside still runs, with the unparsed `{get:…}` text in its SQL, and the page errors. The `{if}` only hides output.
+
+Pass the value to an embed instead. The parameter then always exists, empty when the request value is missing, so the modifier runs and `default` applies:
 
 ```
-{!-- With no ?sort in the URL this becomes "ORDER BY  LIMIT 1", and the page errors --}
-ORDER BY {get:sort:one_of values="title|entry_date" default="entry_date"} LIMIT 1
+{!-- The page --}
+{embed="products/.list" sort="{get:sort}"}
+
+{!-- products/.list --}
+{exp:query sql="SELECT title FROM exp_channel_titles
+  ORDER BY {embed:sort:one_of values='title|entry_date' default='entry_date'}"}…{/exp:query}
 ```
 
-Either of these fixes it:
+Tested on EE 7.5.28 with `:one_of_list` feeding a query: with the request value missing, valid, and an injection attempt, the page renders without an SQL error each time. Give embed parameters names that don't start with each other's names (see [Known issues](#known-issues)).
 
-- **Wrap the tag in a conditional.** A missing variable and a failed guard are both empty, so one check covers both:
-
-  ```
-  {if "{get:sort:one_of values='title|entry_date'}"}
-    {exp:query sql="… ORDER BY {get:sort:one_of values='title|entry_date'}"}…{/exp:query}
-  {if:else}
-    {exp:query sql="… ORDER BY entry_date"}…{/exp:query}
-  {/if}
-  ```
-
-- **For embeds, always pass the parameter**, even as an empty value. Then the variable exists, the modifier runs and `default` applies: `{embed="site/.list" entry_id=""}` makes `{embed:entry_id:integer default="0"}` give `0`.
+Channel entries parameters are more forgiving. In testing, `orderby="{get:sort:one_of …}"` with `?sort` missing was ignored and the tag used its default order. Check other parameters before relying on that.
 
 ### Some EE parameters ignore an empty value
 

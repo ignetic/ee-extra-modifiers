@@ -12,7 +12,7 @@
  */
 
 if (! defined('EXTRA_MODIFIERS_VERSION')) {
-    define('EXTRA_MODIFIERS_VERSION', '1.2.0');
+    define('EXTRA_MODIFIERS_VERSION', '1.3.0');
 }
 
 return array(
@@ -30,6 +30,7 @@ return array(
         'integer_list',
         'decimal',
         'one_of',
+        'one_of_list',
         'slug',
         'date',
         'email',
@@ -43,5 +44,6 @@ return array(
         'title_case',
         'sentence_case',
         'strip_tags',
+        'random',
     ),
 );

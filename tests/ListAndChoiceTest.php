@@ -19,7 +19,57 @@ class ListAndChoiceTest extends ModifierTestCase
             'no list' => array('title', array('default' => 'D'), 'D'),
             'spaces in list' => array('desc', array('values' => ' asc | desc '), 'desc'),
             'unicode case' => array('ÉTÉ', array('values' => 'été'), 'été'),
+            'values_separator' => array('medium', array('values' => 'small, medium, large', 'values_separator' => ','), 'medium'),
+            'pipe not a separator then' => array('a|b', array('values' => 'a|b,c', 'values_separator' => ','), 'a|b'),
         ));
+    }
+
+    public function testOneOfList()
+    {
+        $p = array('values' => 'red|green|blue');
+        $this->assertCases('one_of_list', array(
+            array('red,BLUE', $p, 'red|blue'),
+            array('red|green', $p, 'red|green'),
+            'quoted for sql' => array('red,blue', $p + array('output_separator' => ',', 'quote' => 'single'), "'red','blue'"),
+            'double quotes' => array('red', $p + array('quote' => 'double'), '"red"'),
+            'one bad item rejects' => array("red,blue') OR 1=1 --", $p + array('default' => 'D'), 'D'),
+            'encoded quote' => array('red&#039;', $p + array('default' => 'D'), 'D'),
+            'drop' => array('red,pink,blue', $p + array('invalid' => 'drop'), 'red|blue'),
+            'drop all' => array('pink', $p + array('invalid' => 'drop', 'default' => 'D'), 'D'),
+            'unique' => array('red,RED,blue', $p + array('unique' => 'yes'), 'red|blue'),
+            'max_items' => array('red,green,blue', $p + array('max_items' => '2', 'default' => 'D'), 'D'),
+            'case_sensitive' => array('Red', $p + array('case_sensitive' => 'yes', 'default' => 'D'), 'D'),
+            'custom input separator' => array('red;blue', $p + array('separator' => ';'), 'red|blue'),
+            'values_separator' => array('a b', array('values' => 'a b,c', 'values_separator' => ',', 'separator' => '|'), 'a b'),
+            'empty' => array(' , ', $p + array('default' => 'D'), 'D'),
+            'quote char in a listed value is doubled' => array("it's", array('values' => "it's", 'quote' => 'single'), "'it''s'"),
+        ));
+    }
+
+    public function testRandom()
+    {
+        $items = array('a', 'b', 'c', 'd');
+        $seen = array();
+        for ($i = 0; $i < 200; $i++) {
+            $pick = $this->modify('random', 'a|b| c |d');
+            $this->assertContains($pick, $items);
+            $seen[$pick] = true;
+        }
+        $this->assertCount(4, $seen, 'every item gets picked eventually');
+
+        $three = explode('|', $this->modify('random', 'a|b|c|d', array('count' => '3')));
+        $this->assertCount(3, $three);
+        $this->assertCount(3, array_unique($three), 'no repeats');
+
+        $all = explode(',', $this->modify('random', 'a,b,c', array('separator' => ',', 'count' => '10', 'output_separator' => ',')));
+        sort($all);
+        $this->assertSame(array('a', 'b', 'c'), $all, 'count above the list size gives the whole list');
+
+        $this->assertSame("'x'", $this->modify('random', 'x', array('quote' => 'single')));
+        $this->assertSame('only', $this->modify('random', 'only'));
+        $this->assertSame('', $this->modify('random', ''));
+        $this->assertSame('', $this->modify('random', ' | | '));
+        $this->assertSame('', $this->modify('random', array('a')));
     }
 
     public function testIntegerList()
@@ -41,6 +91,11 @@ class ListAndChoiceTest extends ModifierTestCase
             'unsigned' => array('1|-2', array('unsigned' => 'yes', 'default' => 'D'), 'D'),
             'range' => array('1|600', array('max' => '500', 'invalid' => 'drop'), '1'),
             'custom separator' => array('1 2 3', array('separator' => ' '), '1|2|3'),
+            'quoted' => array('1,2', array('output_separator' => ',', 'quote' => 'single'), "'1','2'"),
+            'quoted double' => array('1', array('quote' => 'double'), '"1"'),
+            'unknown quote ignored' => array('1|2', array('quote' => 'backtick'), '1|2'),
+            'entity spaces in output_separator' => array('1,2', array('output_separator' => ',&#32;'), '1, 2'),
+            'word separator' => array('1,2', array('output_separator' => '&#32;and&#32;'), '1 and 2'),
             'decimal item' => array('1|2.5', array('default' => 'D'), 'D'),
             'array' => array(array(1, 2), array('default' => 'D'), 'D'),
         ));

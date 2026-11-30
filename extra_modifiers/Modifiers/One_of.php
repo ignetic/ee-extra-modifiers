@@ -14,21 +14,38 @@ use Ignetic\ExtraModifiers\Library\Text;
  *
  *   ORDER BY {get:sort:one_of values="title|entry_date" default="entry_date"}
  *            {get:dir:one_of values="asc|desc" default="desc"}
- *   {exp:channel:entries orderby="{get:sort:one_of values='title|date' default='date'}"}
+ *   {get:size:one_of values="small, medium, large" values_separator=","}
  *
  * Parameters (plus default, min_length and max_length, shared by every guard):
- *   values          the allowed values, separated by |
- *   case_sensitive  "yes" = "Title" doesn't match "title"
+ *   values            the allowed values
+ *   values_separator  characters that separate the allowed values; default "|"
+ *   case_sensitive    "yes" = "Title" doesn't match "title"
+ *
+ * For several choices at once, see :one_of_list.
  */
 class One_of extends Guard
 {
     protected function check($value, array $params)
     {
-        $caseSensitive = $this->flag($params, 'case_sensitive');
+        return self::match($value, $this->allowed($params), $this->flag($params, 'case_sensitive'));
+    }
 
-        foreach ($this->listParam($params, 'values') as $allowed) {
-            if ($caseSensitive ? $value === $allowed : Text::lower($value) === Text::lower($allowed)) {
-                return $allowed;
+    /**
+     * The allowed values from the values parameter.
+     */
+    protected function allowed(array $params)
+    {
+        return $this->listParam($params, 'values', array(), $this->param($params, 'values_separator', '|'));
+    }
+
+    /**
+     * The allowed value $value matches, as written in the list, or null.
+     */
+    public static function match($value, array $allowed, $caseSensitive = false)
+    {
+        foreach ($allowed as $item) {
+            if ($caseSensitive ? $value === $item : Text::lower($value) === Text::lower($item)) {
+                return $item;
             }
         }
 

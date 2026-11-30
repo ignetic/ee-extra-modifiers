@@ -54,18 +54,56 @@ abstract class Modifier implements ModifierInterface
     }
 
     /**
-     * A pipe-separated list parameter, trimmed, without empty items; $fallback when not set.
+     * A list parameter, split on any of $separators, trimmed, without empty items;
+     * $fallback when the parameter isn't set.
      */
-    protected function listParam($params, $name, array $fallback = array())
+    protected function listParam($params, $name, array $fallback = array(), $separators = '|')
     {
         if (! is_array($params) || ! array_key_exists($name, $params)) {
             return $fallback;
         }
 
-        $items = array_map('trim', explode('|', $this->param($params, $name)));
+        return self::splitList($this->param($params, $name), $separators);
+    }
 
-        return array_values(array_filter($items, function ($item) {
+    /**
+     * Split a string on any of the characters in $separators; items are trimmed and empty ones dropped.
+     */
+    protected static function splitList($value, $separators)
+    {
+        if ($separators === '') {
+            $separators = '|';
+        }
+
+        $items = preg_split('/[' . preg_quote($separators, '/') . ']/u', (string) $value);
+        if ($items === false) {
+            $items = explode(substr($separators, 0, 1), (string) $value);
+        }
+
+        return array_values(array_filter(array_map('trim', $items), function ($item) {
             return $item !== '';
         }));
+    }
+
+    /**
+     * Join list items, wrapping each in quotes when quote="single" or quote="double".
+     * A quote character inside an item is doubled, as SQL expects ('it''s').
+     *
+     * EE trims parameter values, so output_separator=", " arrives as ","; entities are
+     * decoded so ",&#32;" can stand for a comma and a space.
+     */
+    protected function joinList(array $items, array $params, $defaultSeparator = '|')
+    {
+        $separator = html_entity_decode($this->param($params, 'output_separator', $defaultSeparator), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $quote = strtolower(trim($this->param($params, 'quote')));
+        $char = $quote === 'single' ? "'" : ($quote === 'double' ? '"' : '');
+
+        if ($char !== '') {
+            $items = array_map(function ($item) use ($char) {
+                return $char . str_replace($char, $char . $char, $item) . $char;
+            }, $items);
+        }
+
+        return implode($separator, $items);
     }
 }
