@@ -88,11 +88,10 @@ ExpressionEngine escapes values passed to its own tags' parameters, but `{exp:qu
 {!-- Unsafe: ?entry_id=1' UNION SELECT ... breaks out of the quotes --}
 {exp:query sql="SELECT title FROM exp_channel_titles WHERE entry_id = '{embed:entry_id}'"}
 
-{!-- Safe: anything that isn't a whole number becomes 0, which matches nothing;
-     the {if} skips the query when the embed parameter wasn't passed at all --}
-{if "{embed:entry_id:integer}"}
+{!-- Safe: anything that isn't a whole number becomes 0, which matches nothing.
+     Always pass the parameter, even empty ({embed="…" entry_id=""}): when it isn't
+     passed at all, the modifier never runs (see "Using guards safely") --}
 {exp:query sql="SELECT title FROM exp_channel_titles WHERE entry_id = '{embed:entry_id:integer default="0"}'"}…{/exp:query}
-{/if}
 ```
 
 Use it on early-parsed values (embed parameters, `{segment_N}`, Mo' Variables' `{get:...}`). A value produced by another tag, such as `{exp:request:get}`, is only resolved inside that tag's own output, so check it there.
@@ -174,7 +173,8 @@ Outputs a list of choices only when every item is one of the allowed values: `:o
 {!-- The page: ?colours=red,BLUE --}
 {embed="products/.by_colour" colours="{get:colours}"}
 
-{!-- products/.by_colour: the list becomes 'red','blue'; skipped if missing or not allowed --}
+{!-- products/.by_colour: the list becomes 'red','blue'; skipped if empty or not allowed.
+     The page always passes colours=, so the {if} can be decided before the query runs --}
 {if "{embed:colours:one_of_list values='red|green|blue'}"}
 {exp:query sql="SELECT … WHERE colour IN ({embed:colours:one_of_list values='red|green|blue' output_separator=',' quote='single'})"}…{/exp:query}
 {/if}
@@ -680,13 +680,13 @@ What happens next depends on the kind of variable:
 
 | Variable | When it's missing | Safe pattern |
 | --- | --- | --- |
-| Embed parameter | EE removes the tag early, so it's empty | Wrap in `{if "{embed:x:guard}"}`. This also stops tags inside the `{if}` from running. Or always pass the parameter: `{embed="…" entry_id=""}` makes `{embed:entry_id:integer default="0"}` give `0` |
+| Embed parameter | EE removes the tag, so it outputs nothing, but too late for an `{if}` around tags | Always pass the parameter, even empty: `{embed="…" entry_id=""}` makes `{embed:entry_id:integer default="0"}` give `0`. An `{if}` then works too |
 | `{segment_N}` | Always exists (empty when absent) | Guards and `default` work as normal |
 | Another add-on's variable, such as Mo' Variables' `{get:…}` | The tag is left unparsed | Pass it into an embed parameter and guard it there (below) |
 
-**An `{if}` doesn't protect tags from a missing add-on variable.** `{if "{get:sort:one_of …}"}` correctly evaluates false, but EE can't decide a condition that contains an undefined variable in its early pass, so it parses the tags inside first. A `{exp:query}` inside still runs, with the unparsed `{get:…}` text in its SQL, and the page errors. The `{if}` only hides output.
+**An `{if}` doesn't protect tags from a missing variable.** EE can't decide a condition that contains an undefined variable in its early pass, so it parses the tags inside first, and the `{if}` only hides their output. This applies to add-on variables such as `{get:…}` and to embed parameters that weren't passed: `{if "{embed:q}"}` around an `{exp:query}` still runs the query when the embed has no `q=`. With an unparsed `{get:…}` or an empty value in its SQL, the query can error. An `{if}` protects tags only when the variable always exists: an embed parameter that is always passed (even as `""`), a `{segment_N}`, or a Mo' Variables value with a default.
 
-Pass the value to an embed instead. The parameter then always exists, empty when the request value is missing, so the modifier runs and `default` applies:
+Pass the value to an embed instead, and always pass the parameter. It then always exists, empty when the request value is missing, so the modifier runs and `default` applies:
 
 ```
 {!-- The page --}

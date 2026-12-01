@@ -4,6 +4,13 @@ All notable changes to this add-on are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- README: an `{if}` doesn't stop tags inside it from running when an embed parameter wasn't
+  passed at all (only when it was passed, even empty). The `:integer`, `:one_of_list` and
+  "Using guards safely" examples now say to always pass the parameter.
+
 ## [1.5.0] — 2026-11-30
 
 ### Added
